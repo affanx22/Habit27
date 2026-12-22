@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Habit 27</title><meta name="theme-color" content="#cfe3fb">
+<link rel="manifest" href="manifest.json"><link rel="icon" href="icon.svg">
+<style>
+:root{--bg:#eef5ff;--card:#fff;--ink:#17325c;--mute:#6b80a3;--line:#d9e7fb;--sky:#cfe3fb;--blue:#3f7ee8;--mint:#c9efe3;--lav:#e3ddfb;--peach:#ffe3d3}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font:15px/1.4 system-ui,sans-serif;background:linear-gradient(180deg,var(--sky),var(--bg) 260px);color:var(--ink);min-height:100vh;padding:16px 12px 40px}
+main{max-width:760px;margin:auto}
+h1{font-size:26px}h2{font-size:13px;letter-spacing:.08em;text-transform:uppercase;margin-bottom:10px}
+.card{background:var(--card);border-radius:18px;padding:14px;margin-top:12px;box-shadow:0 6px 18px #3f7ee81a}
+.row{display:flex;gap:8px;align-items:center}.sp{justify-content:space-between}
+button,select,input[type=text]{font:inherit;color:inherit;border:1px solid var(--line);border-radius:12px;background:#fff;padding:8px 12px}
+button{cursor:pointer}button.main{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600}
+input[type=text]{flex:1;min-width:0}
+.tabs{display:flex;gap:6px;overflow-x:auto;margin-top:12px;padding-bottom:4px}
+.tabs button{border:0;white-space:nowrap}.tabs .on{background:var(--ink);color:#fff}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.stat{border-radius:16px;padding:10px;text-align:center;background:var(--mint)}.stat:nth-child(2){background:var(--lav)}.stat:nth-child(3){background:var(--peach)}
+.stat b{display:block;font-size:22px}.stat span{font-size:11px;color:var(--mute)}
+.item{display:flex;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line)}
+.item span{flex:1;overflow-wrap:anywhere}.done span{text-decoration:line-through;color:var(--mute)}
+.x{border:0;background:none;color:var(--mute);padding:4px 8px}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--blue);flex:none}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.chips button{font-size:13px;background:var(--bg);padding:5px 10px}
+.add{display:flex;gap:8px;margin-top:10px}
+.scroll{overflow-x:auto}table{border-collapse:collapse}td,th{padding:3px;text-align:center;font-size:11px;color:var(--mute)}
+th:first-child,td:first-child{position:sticky;left:0;background:#fff;text-align:left;width:120px;min-width:120px;max-width:120px;color:var(--ink);font-size:13px;overflow-wrap:anywhere}
+.today{background:var(--sky);border-radius:6px}
+.donuts{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-around;text-align:center;font-size:12px}
+.donut{width:96px;height:96px;border-radius:50%;display:grid;place-items:center;margin:0 auto 6px}
+.donut b{width:68px;height:68px;border-radius:50%;background:#fff;display:grid;place-items:center;font-size:18px}
+.donuts>div{width:104px;overflow-wrap:anywhere}
+.bars{display:flex;align-items:flex-end;gap:3px;height:110px}
+.bars div{flex:1;min-width:0;height:100%;display:flex;flex-direction:column;justify-content:flex-end;text-align:center;font-size:9px;color:var(--mute)}
+.bars i{display:block;background:linear-gradient(var(--blue),#9cc2f7);border-radius:5px 5px 0 0}
+#status{font-size:13px;color:var(--mute);margin:6px 0 10px}
+.wrap{flex-wrap:wrap}
+</style></head><body><main>
+<div class="row sp"><div><h1>Habit 27</h1><div style="color:var(--mute)">Small steps, every day</div></div><select id="year"></select></div>
+<nav class="tabs" id="tabs"></nav>
+<div class="stats" id="stats"></div>
+<div id="view"></div>
+<section class="card"><h2>Your data</h2><div id="status"></div>
+<div class="row wrap"><button class="main" id="folder">Choose phone folder</button><button id="exp">Download backup</button><button id="imp">Restore backup</button></div>
+<input type="file" id="file" accept=".json,application/json" hidden></section>
+</main>
+<script>
+const M=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],KEY='habit27';
+const blank=()=>({v:1,updated:0,habits:[],goals:[],ticks:{}});
+const valid=d=>d&&Array.isArray(d.habits)&&Array.isArray(d.goals)&&d.ticks&&typeof d.ticks==='object';
+const parse=s=>{try{const d=JSON.parse(s);return valid(d)?d:null}catch(e){return null}};
+const ls=(k,v)=>{try{return v===undefined?localStorage.getItem(k):localStorage.setItem(k,v)}catch(e){return null}};
+let data=parse(ls(KEY))||parse(ls(KEY+'_bak'))||blank();
+let year=2027,tab=new Date().getFullYear()===2027?new Date().getMonth():0,dir=null,ready=false,queue=Promise.resolve();
+const $=id=>document.getElementById(id);
+const el=(t,p={},...k)=>{const e=Object.assign(document.createElement(t),p);e.append(...k);return e};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const key=(m,d)=>`${year}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+const days=m=>new Date(year,m+1,0).getDate();
+const say=t=>$('status').textContent=t;
+
+/* storage */
+function save(){
+  data.updated=Date.now();const s=JSON.stringify(data),old=ls(KEY);
+  if(parse(old))ls(KEY+'_bak',old);
+  ls(KEY,s);render();
+  if(ready)queue=queue.then(()=>writeFolder(s)).catch(()=>{ready=false;say('Folder save failed. Tap "Reconnect folder".');$('folder').textContent='Reconnect folder'});
+}
+async function write(name,s){const f=await dir.getFileHandle(name,{create:true}),w=await f.createWritable();await w.write(s);await w.close()}
+async function read(name){try{return parse(await(await(await dir.getFileHandle(name)).getFile()).text())}catch(e){return null}}
+async function writeFolder(s){await write('habit27-data.json',s);await write('habit27-backup.json',s);say('Saved in folder "'+dir.name+'" at '+new Date().toLocaleTimeString())}
+function idb(mode,fn){return new Promise((res,rej)=>{const o=indexedDB.open(KEY,1);o.onupgradeneeded=()=>o.result.createObjectStore('s');o.onerror=rej;o.onsuccess=()=>{const q=fn(o.result.transaction('s',mode).objectStore('s'));q.onsuccess=()=>res(q.result);q.onerror=rej}})}
+async function connect(){
+  if(!window.showDirectoryPicker){say('This browser cannot save to a folder. Use Chrome, or use Download backup.');return}
+  try{
+    if(!dir||ready||await dir.requestPermission({mode:'readwrite'})!=='granted'){dir=await showDirectoryPicker({mode:'readwrite'});await idb('readwrite',s=>s.put(dir,'dir'))}
+    const found=[await read('habit27-data.json'),await read('habit27-backup.json')].filter(Boolean).sort((a,b)=>b.updated-a.updated)[0];
+    if(found&&found.updated>data.updated&&(!data.updated||confirm('The folder has newer data. Load it?'))){data=found;ls(KEY,JSON.stringify(data))}
+    ready=true;$('folder').textContent='Change folder';await writeFolder(JSON.stringify(data));render();
+  }catch(e){if(e.name!=='AbortError')say('Could not use that folder. Make a new folder inside Documents and pick it.')}
+}
+$('folder').onclick=connect;
+$('exp').onclick=()=>{const a=el('a',{href:URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'})),download:'habit27-backup-'+new Date().toISOString().slice(0,10)+'.json'});a.click()};
+$('imp').onclick=()=>$('file').click();
+$('file').onchange=async e=>{const f=e.target.files[0];if(!f)return;const d=parse(await f.text());e.target.value='';if(!d){say('That file is not a Habit 27 backup.');return}if(confirm('Replace current data with this backup?')){data=d;save()}};
+
+/* views */
+function adder(ph,fn,ideas){
+  const i=el('input',{type:'text',placeholder:ph,maxLength:60}),go=t=>{t=t.trim();if(t){fn(t);save()}};
+  i.onkeydown=e=>{if(e.key==='Enter')go(i.value)};
+  return el('div',{},el('div',{className:'add'},i,el('button',{className:'main',textContent:'Add',onclick:()=>go(i.value)})),
+    el('div',{className:'chips'},...ideas.map(t=>el('button',{textContent:'+ '+t,onclick:()=>go(t)}))));
+}
+const card=(title,...k)=>el('section',{className:'card'},el('h2',{textContent:title}),...k);
+const del=(list,x)=>el('button',{className:'x',textContent:'✕',ariaLabel:'Delete',onclick:()=>{if(confirm('Delete "'+x.t+'"?')){data[list]=data[list].filter(y=>y.id!==x.id);save()}}});
+const count=m=>{let n=0;for(let d=1;d<=days(m);d++){const t=data.ticks[key(m,d)]||[];n+=data.habits.filter(h=>t.includes(h.id)).length}return n};
+const pct=m=>data.habits.length?Math.round(count(m)*100/(data.habits.length*days(m))):0;
+const donut=(label,v)=>{const c=el('div',{className:'donut'},el('b',{textContent:v+'%'}));c.style.background=`conic-gradient(var(--blue) ${v}%,var(--sky) 0)`;return el('div',{},c,label)};
+const circles=(months)=>{const n=months.reduce((a,m)=>a+days(m),0);return el('div',{className:'donuts'},...data.habits.map(h=>{let c=0;for(const m of months)for(let d=1;d<=days(m);d++)if((data.ticks[key(m,d)]||[]).includes(h.id))c++;return donut(h.t,Math.round(c*100/n))}))};
+const chart=vals=>el('div',{className:'bars'},...vals.map(([l,v])=>{const i=el('i');i.style.height=v*.85+'%';return el('div',{title:l+': '+v+'%'},i,typeof l==="number"&&l%5&&l!==1?"\u00a0":String(l))}));
+function stats(a){$('stats').replaceChildren(...a.map(([v,l])=>el('div',{className:'stat'},el('b',{textContent:v}),el('span',{textContent:l}))))}
+
+function month(m){
+  const goals=data.goals.filter(g=>g.m===key(m,1).slice(0,7)),n=days(m),now=new Date();
+  stats([[count(m),'Check-ins'],[pct(m)+'%','Completion'],[goals.filter(g=>g.done).length+'/'+goals.length,'Goals']]);
+  const gl=card('Monthly goals',...goals.map(g=>el('div',{className:'item'+(g.done?' done':'')},el('input',{type:'checkbox',checked:g.done,onchange:e=>{g.done=e.target.checked;save()}}),el('span',{textContent:g.t}),del('goals',g))),
+    adder('Write your goal',t=>data.goals.push({id:uid(),m:key(m,1).slice(0,7),t,done:false}),goals.length?[]:['Finish 1 book','Learn a new skill']));
+  const head=el('tr',{},el('th',{textContent:'Habit'}));
+  for(let d=1;d<=n;d++)head.append(el('th',{textContent:d,className:new Date(year,m,d).toDateString()===now.toDateString()?'today':''}));
+  const rows=data.habits.map(h=>{const tr=el('tr',{},el('td',{},h.t,del('habits',h)));
+    for(let d=1;d<=n;d++){const k=key(m,d);tr.append(el('td',{className:new Date(year,m,d).toDateString()===now.toDateString()?'today':''},el('input',{type:'checkbox',checked:(data.ticks[k]||[]).includes(h.id),ariaLabel:h.t+' day '+d,onchange:e=>{const s=new Set(data.ticks[k]);e.target.checked?s.add(h.id):s.delete(h.id);data.ticks[k]=[...s];save()}})))}return tr});
+  const hb=card('Daily habits',el('div',{className:'scroll',id:'grid'},el('table',{},head,...rows)),
+    adder('Write your habit',t=>data.habits.push({id:uid(),t}),data.habits.length?[]:['Fajr namaz','Quran reading','Workout','Read 10 pages']));
+  const score=[];for(let d=1;d<=n;d++){const t=data.ticks[key(m,d)]||[];score.push([d,data.habits.length?Math.round(data.habits.filter(h=>t.includes(h.id)).length*100/data.habits.length):0])}
+  return[gl,hb,card('Your growth',el('div',{className:'donuts'},donut('This month',pct(m))),circles([m])),card('Daily score',chart(score))];
+}
+function yearView(){
+  const all=M.map((_,m)=>count(m)),total=all.reduce((a,b)=>a+b,0),best=Math.max(...M.map((_,m)=>pct(m)));
+  const possible=data.habits.length*(new Date(year,1,29).getDate()===29?366:365);
+  stats([[total,'Check-ins'],[(possible?Math.round(total*100/possible):0)+'%','Completion'],[best?M[M.findIndex((_,m)=>pct(m)===best)]:'–','Best month']]);
+  const rate=possible?Math.round(total*100/possible):0;
+  return[card('Your growth',el('div',{className:'donuts'},donut('Whole year',rate)),circles(M.map((_,i)=>i))),card(year+' at a glance',chart(M.map((l,m)=>[l,pct(m)]))),card('Goals achieved',el('b',{textContent:data.goals.filter(g=>g.done&&g.m.startsWith(year+'-')).length}))];
+}
+function render(){
+  const x=$('grid')?.scrollLeft,y=scrollY;
+  $('tabs').replaceChildren(...['Year',...M].map((t,i)=>el('button',{textContent:t,className:i-1===tab?'on':'',onclick:()=>{tab=i-1;$('view').replaceChildren();render()}})));
+  $('view').replaceChildren(...(tab<0?yearView():month(tab)));
+  if(x&&$('grid'))$('grid').scrollLeft=x;scrollTo(0,y);
+}
+$('year').append(...[2026,2027,2028].map(v=>el('option',{textContent:v,selected:v===year})));
+$('year').onchange=e=>{year=+e.target.value;render()};
+render();
+say('Saved in this browser. Choose a folder to keep a copy on your phone.');
+idb('readonly',s=>s.get('dir')).then(h=>{if(h){dir=h;$('folder').textContent='Reconnect folder';say('Tap "Reconnect folder" to keep saving to "'+h.name+'".')}}).catch(()=>{});
+navigator.storage?.persist?.();
+if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js');
+</script></body></html>
